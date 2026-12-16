@@ -1,0 +1,53 @@
+﻿{
+    "version": "0.1.6632",
+    "description": "统一管理各 AI 编码 agent 的订阅与模型，本地网关让任意 agent 使用任意 provider（桌面版） | Pick the model each AI coding agent on your machine uses (the desktop app)",
+    "homepage": "https://usemagpie.ai/",
+    "license": {
+        "identifier": "MIT",
+        "url": "https://github.com/yetone/magpie/blob/main/LICENSE"
+    },
+    "notes": [
+        "用户数据（设置、登录态、用量记录、缓存等）位于程序目录的 data 子目录，已通过 persist 保留在 persist\\magpie-app\\data，升级与重装系统后 scoop install 可恢复。",
+        "magpie 检测到程序目录存在 data 目录即进入便携模式，数据不会写入 %APPDATA%。",
+        "应用带自更新能力，请用 scoop update magpie-app 更新，不要用应用内置更新器，否则 Scoop 记录的版本会与实际文件不同步。",
+        "本清单只收录 Windows 桌面版单文件发行（magpie-windows-*.exe）；终端版请用 main bucket 的 magpie-ai-cli。"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6632/magpie-windows-amd64.exe#/magpie.exe",
+            "hash": "f9951867edca5a3595e55fac1a4a7773bb5ff1b3209ac23ee9d8a2c0cef31450"
+        },
+        "arm64": {
+            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6632/magpie-windows-arm64.exe#/magpie.exe",
+            "hash": "ee39f942a04f2bccb85d9352f2aaf183e146066be8bdb91c380f9ae699c43e66"
+        }
+    },
+    "pre_install": [
+        "# 仅结束本 Scoop 安装目录内正在运行的 magpie 进程，避免更新时文件占用（不影响系统里其他 magpie 实例）",
+        "$appRoot = Split-Path $dir -Parent",
+        "Get-CimInstance Win32_Process -Filter \"Name='magpie.exe'\" -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($appRoot, [System.StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+    ],
+    "shortcuts": [
+        [
+            "magpie.exe",
+            "magpie"
+        ]
+    ],
+    "persist": "data",
+    "checkver": {
+        "github": "https://github.com/yetone/magpie-releases"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/yetone/magpie-releases/releases/download/v$version/magpie-windows-amd64.exe#/magpie.exe"
+            },
+            "arm64": {
+                "url": "https://github.com/yetone/magpie-releases/releases/download/v$version/magpie-windows-arm64.exe#/magpie.exe"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS"
+        }
+    }
+}
