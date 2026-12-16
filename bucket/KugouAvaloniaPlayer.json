@@ -1,5 +1,5 @@
-﻿{
-    "version": "5.0.3",
+{
+    "version": "5.0.5",
     "description": "酷狗音乐第三方客户端：基于 .NET 10 与 Avalonia 的跨平台酷狗音乐播放器，支持歌词显示、无损播放等（便携版） | KugouAvaloniaPlayer: an Avalonia-based cross-platform Kugou music client (portable)",
     "homepage": "https://github.com/Linsxyx/KugouMusic.NET",
     "license": {
@@ -8,8 +8,8 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Linsxyx/KugouMusic.NET/releases/download/v5.0.3/KugouAvaloniaPlayer-win-x64.zip",
-            "hash": "31f5131dec138078639bf00a659a3e725a11189b3a8b2944b42f5fa670a2237d"
+            "url": "https://github.com/Linsxyx/KugouMusic.NET/releases/download/v5.0.5/KugouAvaloniaPlayer-win-x64.zip",
+            "hash": "9919c4b38786f01ecdcdf3153ebc30d5975c81e00762cbdf72f8cc853d0d1e9c"
         }
     },
     "extract_dir": "current",
