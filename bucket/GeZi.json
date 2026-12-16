@@ -1,0 +1,64 @@
+﻿{
+    "version": "2.4.5",
+    "description": "多网盘下载器（夸克 / UC / 阿里云盘 / 迅雷云盘），支持分享链接解析、免转存直链、高并发多连接下载、断点续传 | Multi-cloud downloader for Quark/UC/Aliyun/Xunlei",
+    "homepage": "https://github.com/huaotem-bot/GeZi-downloader",
+    "license": {
+        "identifier": "AGPL-3.0-only",
+        "url": "https://github.com/huaotem-bot/GeZi-downloader/blob/main/LICENSE"
+    },
+    "notes": [
+        "需 .NET Framework 4.8（Windows 10 1903+ 内置）。",
+        "绿色便携版：用户数据（GeZi.config.xml、accounts 账号档案、GeZi.state.json、GeZi.favorites.json、GeZi.advisor.json、GeZi.log 等）位于 exe 同目录。",
+        "accounts 目录经 persist 链接至 persist\\GeZi\\accounts；其余散数据文件由 pre_install / pre_uninstall 与 persist\\GeZi\\data 同步，升级与重装系统后 scoop install 可恢复。",
+        "程序内「检查更新」只在浏览器打开 Release 页，不会自我覆盖；升级请用 scoop update GeZi。",
+        "仅收录 Windows x64 绿色便携版。"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/huaotem-bot/GeZi-downloader/releases/download/v2.4.5/GeZi-v2.4.5-win-x64.zip",
+            "hash": "b5a735142c97cc1be6456abbfb65d89dd63ece840cf1906d1106166a416a2170"
+        }
+    },
+    "extract_dir": "GeZi",
+    "pre_install": [
+        "# 关闭可能正在运行的旧版本进程，避免同步时文件占用",
+        "Stop-Process -Name 'GeZi-download' -Force -ErrorAction SilentlyContinue",
+        "# 从 persist 恢复散数据文件（首次安装时 persist 为空，跳过）",
+        "$dataDir = Join-Path $persist_dir 'data'",
+        "if (Test-Path $dataDir) {",
+        "    Get-ChildItem -Path $dataDir -Force | ForEach-Object {",
+        "        Copy-Item -Path $_.FullName -Destination (Join-Path $dir $_.Name) -Recurse -Force -ErrorAction SilentlyContinue",
+        "    }",
+        "}"
+    ],
+    "pre_uninstall": [
+        "Stop-Process -Name 'GeZi-download' -Force -ErrorAction SilentlyContinue",
+        "# 卸载/更新前把 exe 同目录的散数据文件备份回 persist（accounts 由 persist junction 管理，不在此列）",
+        "$dataDir = Join-Path $persist_dir 'data'",
+        "New-Item -ItemType Directory -Path $dataDir -Force | Out-Null",
+        "if (Test-Path $dir) {",
+        "    Get-ChildItem -Path $dir -Force | Where-Object { $_.Name -match '^(GeZi\\.(config\\.xml|state\\.json|favorites\\.json|advisor\\.json|log)|GeZi-.*\\.log|startup-error\\.log)' } | ForEach-Object {",
+        "        Copy-Item -Path $_.FullName -Destination (Join-Path $dataDir $_.Name) -Recurse -Force -ErrorAction SilentlyContinue",
+        "    }",
+        "}"
+    ],
+    "persist": "accounts",
+    "shortcuts": [
+        [
+            "GeZi-download.exe",
+            "GeZi 鸽子下载"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/huaotem-bot/GeZi-downloader/releases/download/v$version/GeZi-v$version-win-x64.zip",
+                "hash": {
+                    "url": "$url.sha256",
+                    "regex": "(?m)^([a-fA-F0-9]{64})\\s"
+                }
+            }
+        }
+    }
+}

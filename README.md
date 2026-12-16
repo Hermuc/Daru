@@ -32,7 +32,9 @@ scoop update
 |------|------|
 | [bcuninstaller](bucket/bcuninstaller.json) | 批量程序卸载工具（Bulk Crap Uninstaller），支持高级自动化与规则导入 |
 | [FlClash](bucket/FlClash.json) | 基于 ClashMeta 的多平台代理客户端，开源无广告 |
+| [GeZi](bucket/GeZi.json) | 多网盘下载器（夸克 / UC / 阿里云盘 / 迅雷云盘），支持分享链接解析、免转存直链与高并发下载 |
 | [ghost-downloader-3](bucket/ghost-downloader-3.json) | 基于 PySide6 的跨平台 AI 文件下载器 |
+| [Gopeed](bucket/Gopeed.json) | 现代化高速下载器，支持 HTTP、FTP、HLS、BitTorrent 种子、磁力链接和 ed2k |
 | [GuoheView](bucket/GuoheView.json) | 轻量极速看图软件，支持 90+ 格式、相机 RAW 与 ICC 色彩管理 |
 | [HypoMux](bucket/HypoMux.json) | 多网卡带宽叠加与网络加速工具，支持系统代理、多出口调度与 TUN 模式 |
 | [Kazumi](bucket/Kazumi.json) | 基于自定义规则的番剧采集 APP |

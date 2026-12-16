@@ -1,0 +1,38 @@
+﻿{
+    "version": "2.0.0",
+    "description": "现代化高速下载器，支持 HTTP、FTP、HLS、BitTorrent 种子、磁力链接和 ed2k | A modern download manager for desktop, mobile and web",
+    "homepage": "https://github.com/GopeedLab/gopeed",
+    "license": {
+        "identifier": "GPL-3.0-or-later",
+        "url": "https://github.com/GopeedLab/gopeed/blob/main/LICENSE"
+    },
+    "notes": [
+        "用户数据（gopeed.db 任务与设置、extensions 扩展、logs 等）位于程序目录的 storage 子目录，",
+        "已通过 persist 链接至 persist\\Gopeed\\storage，升级与重装系统后 scoop install 可恢复。",
+        "仅收录 Windows x64（amd64）绿色便携版。"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/GopeedLab/gopeed/releases/download/v2.0.0/Gopeed-v2.0.0-windows-amd64-portable.zip",
+            "hash": "c2849d59e4b71e088c9a92fc3538a742d7b8736cb431b64cd99d7d5284b8f285"
+        }
+    },
+    "pre_install": [
+        "Stop-Process -Name 'gopeed' -Force -ErrorAction SilentlyContinue"
+    ],
+    "shortcuts": [
+        [
+            "gopeed.exe",
+            "Gopeed"
+        ]
+    ],
+    "persist": "storage",
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/GopeedLab/gopeed/releases/download/v$version/Gopeed-v$version-windows-amd64-portable.zip"
+            }
+        }
+    }
+}
