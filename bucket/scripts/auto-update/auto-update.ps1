@@ -4,8 +4,10 @@
     Scoop 开机/登录自动更新脚本（由计划任务 ScoopAutoUpdate 调用）
 .DESCRIPTION
     完整流程：
-      1) 原生 `scoop update`（无参数）——同步 scoop 自身 + 所有 bucket（git 同步；main/extras 为南大镜像源）
-      2) 原生 `scoop update *`——所有应用直连官方源更新（跳过 scoop 自身，第 1 步已覆盖）
+      1) 原生 `scoop update`（无参数）——同步 scoop 自身 + 所有 bucket（git 同步；main/extras 为南大镜像源；
+         Daru/dorado 走 gh-proxy 镜像，镜像不可达时本轮自动回退 GitHub 直连、结束后恢复）
+      2) Ghost 预下载（步骤 2.1）→ 原生 `scoop update *`——所有应用更新：命中 Ghost 缓存直接加载并校验，
+         未命中/失败由 Scoop 内置下载器直连官方源（跳过 scoop 自身，第 1 步已覆盖）
       3) `scoop cleanup <各应用> -k`——无条件逐应用执行（cleanup 只删非 current 版本目录，persist 不受影响；
          更新失败的应用 current 仍指向旧版本，同样不会被误删；逐应用隔离：单个应用被进程占用
          仅该应用本轮跳过，不阻断其余应用——`scoop cleanup *` 遇文件锁会报错中断，故不采用）
@@ -52,6 +54,12 @@ if (-not ((Test-Path (Join-Path $candidate 'apps')) -and (Test-Path (Join-Path $
 }
 $scoopHome   = $candidate
 $logFile     = Join-Path $scoopHome 'update.log'
+
+# ---------- bucket 镜像配置（Daru/dorado 的 fetch 走 gh-proxy 镜像，push 仍直连 GitHub） ----------
+$BucketMirrorPrefix    = 'https://gh-proxy.com/'
+$BucketMirrorBuckets   = @('Daru', 'dorado')
+# 镜像探测路径：拼接在镜像前缀后的 git smart HTTP 端点（同时验证 DNS、连接、TLS 与代理本身）
+$BucketMirrorProbePath = 'https://github.com/Hermuc/Daru.git/info/refs?service=git-upload-pack'
 
 # ---------- 交互式补更开关与参数（占用跳过应用弹窗征询，编排见 Invoke-InteractiveSkippedUpdate） ----------
 $InteractiveUpdateEnable = $true    # 总开关：$false 彻底关闭交互补更（维持纯静默行为）
@@ -107,6 +115,75 @@ function Test-ProxyAlive([string]$ProxyServer) {
             return ($task.Wait(500) -and $client.Connected)
         } finally { $client.Dispose() }
     } catch { return $false }
+}
+
+# ---------- HTTPS 探测：判断 bucket 镜像（gh-proxy.com）是否可用 ----------
+# 探测 git smart HTTP 端点（info/refs）：同时验证 DNS、连接、TLS 与镜像代理本身，比纯 TCP 探测更贴近
+# 真实可用性；超时 3 秒，返回 2xx/3xx 视为可用（404/401 等说明镜像可达但端点无效，同样视为不可用）
+function Test-HttpsAlive([string]$Url, [int]$TimeoutMs = 3000) {
+    try {
+        Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue
+        $client = New-Object System.Net.Http.HttpClient
+        try {
+            $client.Timeout = [TimeSpan]::FromMilliseconds($TimeoutMs)
+            $resp = $client.GetAsync($Url, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+            try { return ([int]$resp.StatusCode -ge 200 -and [int]$resp.StatusCode -lt 400) } finally { $resp.Dispose() }
+        } finally { $client.Dispose() }
+    } catch { return $false }
+}
+
+# ---------- git origin 读写小工具（屏蔽调用与退出码判断样板） ----------
+function Get-GitOrigin([string]$GitExe, [string]$RepoPath) {
+    try {
+        $u = (& $GitExe -C $RepoPath remote get-url origin 2>$null | Out-String).Trim()
+        if ($LASTEXITCODE -eq 0) { return $u }
+    } catch { }
+    return $null
+}
+
+function Set-GitOrigin([string]$GitExe, [string]$RepoPath, [string]$Url) {
+    try {
+        & $GitExe -C $RepoPath remote set-url origin $Url 2>$null | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    } catch { return $false }
+}
+
+# ---------- bucket 镜像守卫 ----------
+# 镜像不可达：把 fetch 走镜像的 bucket 临时切回 GitHub 直连，返回待恢复状态（调用方 finally 里恢复）；
+# 镜像可达：把上次异常中断残留的直连地址自愈回镜像（与 scoop proxy 残留自愈同一思路）
+function Invoke-BucketMirrorGuard([string]$ScoopHome, [string]$MirrorPrefix, [string[]]$BucketNames, [string]$ProbePath) {
+    $state = [pscustomobject]@{
+        GitExe = (Get-Command git.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+        Repos  = New-Object System.Collections.Generic.List[object]
+    }
+    if (-not $state.GitExe) { return $state }
+    $mirrorLabel = ([uri]$MirrorPrefix).Host
+    $mirrorOk = Test-HttpsAlive ($MirrorPrefix + $ProbePath)
+    foreach ($bucketName in $BucketNames) {
+        $repo = Join-Path $ScoopHome ("buckets\" + $bucketName)
+        if (-not (Test-Path -LiteralPath (Join-Path $repo '.git'))) { continue }
+        $origin = Get-GitOrigin $state.GitExe $repo
+        if (-not $origin) { continue }
+        if ($mirrorOk) {
+            if ($origin -match '^https://github\.com/') {
+                if (Set-GitOrigin $state.GitExe $repo ($MirrorPrefix + $origin)) {
+                    Write-Host (">>> {0} 可达，bucket {1} fetch 地址自愈回镜像" -f $mirrorLabel, $bucketName)
+                }
+            }
+        } elseif ($origin.StartsWith($MirrorPrefix)) {
+            if (Set-GitOrigin $state.GitExe $repo $origin.Substring($MirrorPrefix.Length)) {
+                $state.Repos.Add([pscustomobject]@{ Repo = $repo; Mirror = $origin })
+                Write-Host (">>> {0} 不可达，bucket {1} 本轮临时切回 GitHub 直连" -f $mirrorLabel, $bucketName)
+            }
+        }
+    }
+    return $state
+}
+
+function Restore-BucketMirror([pscustomobject]$State) {
+    if (-not $State -or -not $State.GitExe -or $State.Repos.Count -eq 0) { return }
+    foreach ($r in $State.Repos) { Set-GitOrigin $State.GitExe $r.Repo $r.Mirror | Out-Null }
+    Write-Host (">>> 已恢复 {0} 个 bucket 的 fetch 地址为镜像" -f $State.Repos.Count)
 }
 
 # ---------- 错误行检测：从更新输出中提取错误信息（兼容中英文输出） ----------
@@ -929,11 +1006,19 @@ if ($staleProxy -eq 'none') {
 }
 
 # ---------- 1) 同步 scoop 自身 + 所有 bucket（原生；abgox 不覆盖这两项） ----------
+# bucket 镜像兜底见 Invoke-BucketMirrorGuard：镜像不可达时本轮临时切回 GitHub 直连（git 对象
+# SHA 校验保证完整性），步骤 1 结束立即恢复镜像地址；镜像可达时自愈上次中断残留的直连地址
+$mirrorState = Invoke-BucketMirrorGuard -ScoopHome $scoopHome -MirrorPrefix $BucketMirrorPrefix -BucketNames $BucketMirrorBuckets -ProbePath $BucketMirrorProbePath
+
 Write-Host ''
 Write-Host '>>> 步骤 1/3：scoop update（同步 scoop 自身与所有 bucket）'
-$step1Output = & "$scoopHome\shims\scoop.cmd" update 2>&1 | Out-String
-Write-Host $step1Output
-$step1Code = $LASTEXITCODE
+try {
+    $step1Output = & "$scoopHome\shims\scoop.cmd" update 2>&1 | Out-String
+    Write-Host $step1Output
+    $step1Code = $LASTEXITCODE
+} finally {
+    Restore-BucketMirror -State $mirrorState
+}
 
 # ---------- 2.1) Ghost 预下载：待更新应用先交给 Ghost（内置 GitHub 镜像 + 多分片）拉到 Scoop 缓存 ----------
 # 命中缓存后 Scoop 直接加载并校验哈希；未命中/失败/哈希不符则照常走 Scoop 自带下载器
@@ -943,10 +1028,10 @@ if (Test-Path -LiteralPath $ghostPre) {
     try { & $ghostPre -ScoopHome $scoopHome } catch { Write-Host ">>> Ghost 预下载异常（忽略，交回 Scoop）：$($_.Exception.Message)" }
 }
 
-# ---------- 2) 所有应用直连官方源更新（原生 scoop update *；bucket 同步见步骤 1） ----------
+# ---------- 2) 所有应用更新（原生 scoop update *；bucket 同步见步骤 1；命中步骤 2.1 缓存则直接加载） ----------
 # 系统代理不可达（代理软件未就绪）时临时置 scoop proxy=none 直连本轮，
 # 用 try/finally 保证恢复；异常中断残留由上方自愈逻辑兑底
-Write-Host '>>> 步骤 2/3：scoop update *（所有应用，直连官方源）'
+Write-Host '>>> 步骤 2/3：scoop update *（所有应用）'
 $sysProxy = Get-SystemProxy
 $proxyToggled = $false
 if ($sysProxy -and -not (Test-ProxyAlive $sysProxy)) {

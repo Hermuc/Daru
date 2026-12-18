@@ -42,6 +42,7 @@ scoop update
 | [magpie-app](bucket/magpie-app.json) | 统一管理各 AI 编码 agent 的订阅与模型，本地网关让任意 agent 使用任意 provider（桌面版；跟随官方 Stable 渠道） |
 | [mpv-lazy](bucket/mpv-lazy.json) | mpv 懒人整合版播放器，内置高质量渲染器、着色器与脚本 |
 | [nanazip](bucket/nanazip.json) | 面向现代 Windows 体验的 7-Zip 衍生版 |
+| [neovim](bucket/neovim.json) | 可扩展的 Vim 增强版编辑器，配置与数据持久化到 Scoop persist（不写 C 盘） |
 | [OpenSpeedy](bucket/OpenSpeedy.json) | 开源免费的游戏变速工具，突破帧率限制 |
 | [PiliPlus](bucket/PiliPlus.json) | Flutter 开发的 BiliBili 第三方客户端 |
 | [QQ](bucket/QQ.json) | 腾讯 QQ（NT 架构，官方安装器便携提取） |
@@ -64,7 +65,7 @@ scoop update
 Daru/
 ├── bucket/                  # 全部 manifest（每个软件一个 .json）
 │   └── scripts/             # 辅助脚本（部分为维护者本地方案存档，普通用户无需关注）
-│       ├── auto-update/         # Scoop 登录自动更新 + 逐应用清理旧版本全套脚本（.cmd 双击入口，可移植）
+│       ├── auto-update/         # Scoop 登录自动更新 + 逐应用清理旧版本全套脚本（.cmd 双击入口，可移植；含 Ghost 预下载钩子）
 │       └── guoheview-assoc/     # GuoheView 文件关联辅助脚本（维护者本地方案）
 └── .github/workflows/       # GitHub Actions：自动检查上游新版本 + manifest 完整性校验
 ```

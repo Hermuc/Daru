@@ -4,14 +4,23 @@
     用 Ghost Downloader 的 CLI（ghd）把待更新/待安装应用预下载到 Scoop 缓存。
 .DESCRIPTION
     两种入口共用本脚本：
-      - 计划任务 auto-update.ps1 步骤 2.1：不传 -Apps，枚举全部 outdated 应用
+      - 计划任务 auto-update.ps1 步骤 2.1：不传 -Apps（-Command 默认 auto），枚举全部 outdated 应用
       - 交互式 scoop 包装函数：传 -Apps 与 -Command，显式应用
+    参数：
+      -Apps       显式应用列表（可带 bucket/ 前缀；不支持 @version、URL、本地 json，交回 Scoop 处理）
+      -Command    auto（全量 outdated）/ install（显式应用，不筛版本）/ update（仅 outdated，除非 -Force）/
+                  download（显式应用）
+      -Force      update 时忽略 outdated 判断（对应 scoop update -f）
+      -Arch       覆盖默认架构（对应 scoop install/download -a|--arch）
+      -TimeoutSec ghd wait 阻塞上限（默认 900 秒）
     流程：
       1) 加载 Scoop 库，用 Get-Manifest 取 manifest（未安装应用走 Find-AppBucket）
-      2) 按 cache_path 规则算出每个 URL 的缓存路径与期望哈希；缓存已存在直接跳过
+      2) 按 cache_path 规则算出每个 URL 的缓存路径与期望哈希；完整缓存（无 .aria2/.ghd 控制文件）直接跳过
       3) 逐个 ghd add（Ghost 内置 GitHub 镜像 + 多分片）下载到 Scoop cache
       4) 一次 ghd wait 阻塞等待全部任务（Process.WaitForExit 包装超时）
       5) 逐个确认任务 completed 且哈希匹配：通过则保留文件并移除任务；否则删半成品，交回 Scoop 内置下载器
+    副作用：ghd 会在后台拉起 Ghost 主程序；脚本开始时记录它原本是否在运行，若原本未运行，结束时
+      （含全部提交失败提前返回）停掉本次拉起的实例，避免 Scoop 把 ghost-downloader-3 判为运行中而跳过更新。
     依赖：Daru bucket 的 ghost-downloader-3（提供 bin\ghd.exe）；未安装时静默跳过。
 #>
 param(
@@ -64,6 +73,20 @@ if (-not (Test-Path -LiteralPath $ghd)) { return }
 $ghostProcName = 'Ghost-Downloader-3'
 $ghostWasRunning = $null -ne (Get-Process -Name $ghostProcName -ErrorAction SilentlyContinue)
 $scriptStartedAt = Get-Date
+
+# 还原现场：Ghost 原未运行 → 停掉本次由 ghd 拉起的实例（只杀脚本开始后启动的，避免误杀用户刚手动打开的）
+# 各出口（全部提交失败提前返回 / 正常结束）都调用，保证不留后台进程干扰 Scoop 更新自身
+function Stop-GhostIfLaunched {
+    if ($ghostWasRunning) { return }
+    foreach ($gp in @(Get-Process -Name $ghostProcName -ErrorAction SilentlyContinue)) {
+        try {
+            if ($gp.StartTime -ge $scriptStartedAt) {
+                $gp.Kill()
+                [void]$gp.WaitForExit(5000)
+            }
+        } catch { }
+    }
+}
 
 $libDir = Join-Path $ScoopHome 'apps\scoop\current\lib'
 try {
@@ -170,7 +193,7 @@ foreach ($job in $jobs) {
     }
 }
 
-if ($active.Count -eq 0) { return }
+if ($active.Count -eq 0) { Stop-GhostIfLaunched; return }
 
 # 一次阻塞等待全部任务；异步排空 stdout/stderr 防管道满，Process.WaitForExit 带超时
 $ids = @($active | ForEach-Object { $_.TaskId })
@@ -238,14 +261,5 @@ foreach ($job in $active) {
     }
 }
 
-# 还原现场：Ghost 原未运行 → 停掉本次由 ghd 拉起的实例（只杀脚本开始后启动的，避免误杀用户刚手动打开的）
-if (-not $ghostWasRunning) {
-    foreach ($gp in @(Get-Process -Name $ghostProcName -ErrorAction SilentlyContinue)) {
-        try {
-            if ($gp.StartTime -ge $scriptStartedAt) {
-                $gp.Kill()
-                [void]$gp.WaitForExit(5000)
-            }
-        } catch { }
-    }
-}
+# 还原现场：停掉本次由 ghd 拉起的 Ghost 实例（见上方 Stop-GhostIfLaunched）
+Stop-GhostIfLaunched
