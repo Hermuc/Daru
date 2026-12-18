@@ -1,5 +1,5 @@
 ﻿{
-    "version": "0.1.6651",
+    "version": "0.1.6157",
     "description": "统一管理各 AI 编码 agent 的订阅与模型，本地网关让任意 agent 使用任意 provider（桌面版） | Pick the model each AI coding agent on your machine uses (the desktop app)",
     "homepage": "https://usemagpie.ai/",
     "license": {
@@ -10,16 +10,17 @@
         "用户数据（设置、登录态、用量记录、缓存等）位于程序目录的 data 子目录，已通过 persist 保留在 persist\\magpie-app\\data，升级与重装系统后 scoop install 可恢复。",
         "magpie 检测到程序目录存在 data 目录即进入便携模式，数据不会写入 %APPDATA%。",
         "应用带自更新能力，请用 scoop update magpie-app 更新，不要用应用内置更新器，否则 Scoop 记录的版本会与实际文件不同步。",
-        "本清单只收录 Windows 桌面版单文件发行（magpie-windows-*.exe）；终端版请用 main bucket 的 magpie-ai-cli。"
+        "本清单只收录 Windows 桌面版单文件发行（magpie-windows-*.exe）；终端版请用 main bucket 的 magpie-ai-cli。",
+        "本清单跟随官方 Stable 渠道（每周一更新一次），只收录 Stable 版本；不要用应用内置更新器，否则版本会与 Stable 渠道脱节。"
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6651/magpie-windows-amd64.exe#/magpie.exe",
-            "hash": "1d2a476f72f6293d5f9eb824469482a1f91def0ac65c00dc20e07799e287b088"
+            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6157/magpie-windows-amd64.exe#/magpie.exe",
+            "hash": "05a586e1861a39cbc0c40ae06f19d3b01df4081ada5da0f9cf5f3071dc5a1b21"
         },
         "arm64": {
-            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6651/magpie-windows-arm64.exe#/magpie.exe",
-            "hash": "769d4c95e52e4018912e948919076914cea2c305491bfd483926a0398877d7ee"
+            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.6157/magpie-windows-arm64.exe#/magpie.exe",
+            "hash": "c95574aadc53fe32720a78f6e7c305edb9f9784cd5c97940c25b472b2a891d74"
         }
     },
     "pre_install": [
@@ -35,7 +36,8 @@
     ],
     "persist": "data",
     "checkver": {
-        "github": "https://github.com/yetone/magpie-releases"
+        "url": "https://usemagpie.ai/api/latest?channel=stable",
+        "jsonpath": "$.version"
     },
     "autoupdate": {
         "architecture": {

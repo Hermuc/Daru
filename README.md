@@ -39,7 +39,7 @@ scoop update
 | [HypoMux](bucket/HypoMux.json) | 多网卡带宽叠加与网络加速工具，支持系统代理、多出口调度与 TUN 模式 |
 | [Kazumi](bucket/Kazumi.json) | 基于自定义规则的番剧采集 APP |
 | [KugouAvaloniaPlayer](bucket/KugouAvaloniaPlayer.json) | 基于 .NET 10 与 Avalonia 的跨平台酷狗音乐客户端 |
-| [magpie-app](bucket/magpie-app.json) | 统一管理各 AI 编码 agent 的订阅与模型，本地网关让任意 agent 使用任意 provider（桌面版） |
+| [magpie-app](bucket/magpie-app.json) | 统一管理各 AI 编码 agent 的订阅与模型，本地网关让任意 agent 使用任意 provider（桌面版；跟随官方 Stable 渠道） |
 | [mpv-lazy](bucket/mpv-lazy.json) | mpv 懒人整合版播放器，内置高质量渲染器、着色器与脚本 |
 | [nanazip](bucket/nanazip.json) | 面向现代 Windows 体验的 7-Zip 衍生版 |
 | [OpenSpeedy](bucket/OpenSpeedy.json) | 开源免费的游戏变速工具，突破帧率限制 |
