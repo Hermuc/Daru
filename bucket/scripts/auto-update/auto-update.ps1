@@ -202,18 +202,292 @@ function Test-ScoopBusy {
 # 返回值 6=Yes、7=No、-1=超时；仅显式点「是」返回 $true；COM 失败按超时处理（自动跳过，安全兜底）
 function Show-UpdateConsentPopup {
     param(
-        [string]$Message,
-        [string]$Title,
+        [string[]]$AppLines,
         [int]$TimeoutSec = $PopupTimeoutSec
     )
-    $choice = -1
-    $ws = $null
+    # ============================================================================
+    # 交互补更征询弹窗（2026-12-04 重做：WScript.Shell.Popup → WPF 自绘）
+    #
+    # 原实现用 VBScript 时代的 COM 弹窗：蓝色问号图标 + 灰底 3D 按钮，观感停在
+    # Windows 7 之前。改为现代扁平风格：
+    #   · 无边框圆角卡片，实色背景（不使用 DWM 毛玻璃 —— 见下）
+    #   · 自绘圆形感叹号图标、Win11 扁平按钮（含悬停态）
+    #   · 跟随系统深浅色（HKCU ...\Themes\Personalize\AppsUseLightTheme）
+    #   · 倒计时实时刷新、标题栏关闭、可拖动
+    #
+    # 🔴 为什么不用 DWM 毛玻璃（Acrylic/Mica）
+    #
+    # 试过 DWMWA_SYSTEMBACKDROP_TYPE，两个实测结论：
+    #   1) WPF 的 AllowsTransparency=True 会把窗口变成 layered window，
+    #      材质立即失效；必须 AllowsTransparency=False + Background=Transparent
+    #      + DwmExtendFrameIntoClientArea(-1,-1,-1,-1) 才能生效。
+    #   2) 即便生效，Acrylic 在深色模式下本身接近黑色，要看到材质就得把
+    #      卡片压到 ~10% 不透明度 —— 此时文字对比度靠模糊撑着，观感不稳。
+    # 结论：这个弹窗只有 4~5 行文字，实色卡片更清晰、跨机器更一致。
+    # 若日后要恢复毛玻璃，需同时改回：cardBg/footerBg 半透明 + SourceInitialized
+    # 里设 attr 38/33/20 + ExtendFrameIntoClientArea，四者缺一不可。
+    #
+    # 🔴 降级链：WPF 任一步失败 → 退回原 COM 弹窗（限时自愈语义不变）。
+    #
+    # 返回：$true = 用户确认关闭程序补更；$false = 跳过/超时/出错
+    # ============================================================================
+
+    # ---------- 主题探测（读不到就按浅色处理）----------
+    $darkMode = $false
     try {
-        $ws = New-Object -ComObject WScript.Shell
-        $choice = $ws.Popup($Message, $TimeoutSec, $Title, 4 + 32 + 256 + 65536 + 262144)
-    } catch { $choice = -1 }
-    if ($ws) { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($ws) }
-    return ($choice -eq 6)
+        $tp = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction Stop
+        $darkMode = ($tp.AppsUseLightTheme -eq 0)
+    } catch { }
+
+    # ---------- 应用清单：超过 4 条折叠，避免弹窗被撑高 ----------
+    $maxShown = 4
+    $shown = New-Object System.Collections.Generic.List[string]
+    if ($AppLines.Count -gt $maxShown) {
+        for ($i = 0; $i -lt $maxShown; $i++) { $shown.Add($AppLines[$i]) }
+        $shown.Add(("…另有 {0} 个应用" -f ($AppLines.Count - $maxShown)))
+    } else {
+        foreach ($a in $AppLines) { $shown.Add($a) }
+    }
+
+    # ---------- 配色（跟随系统深浅色）----------
+    if ($darkMode) {
+        $fg='#FFFFFF'; $fgSub='#C8C8C8'; $fgDim='#A0A0A0'; $fgTitle='#F0F0F0'
+        $closeFg='#C0C0C0'; $iconBg='#6B5400'; $iconFg='#FFD966'
+        $chipBg='#FF2E2E2E'; $chipFg='#E8E8E8'; $footerBg='#FF2A2A2A'
+        $cardBgSolid='#202020'
+        $secBg='#3A3A3A'; $secFg='#F0F0F0'; $secBd='#5A5A5A'; $secHover='#484848'
+        $priBg='#4CC2FF'; $priFg='#003A5C'; $priHover='#6FD0FF'
+    } else {
+        $fg='#1B1B1B'; $fgSub='#3A3A3A'; $fgDim='#5A5A5A'; $fgTitle='#1B1B1B'
+        $closeFg='#444444'; $iconBg='#FFF4CE'; $iconFg='#9D5D00'
+        $chipBg='#FFEFEFEF'; $chipFg='#1B1B1B'; $footerBg='#FFF3F3F3'
+        $cardBgSolid='#F9F9F9'
+        $secBg='#FFFFFF'; $secFg='#1B1B1B'; $secBd='#D6D6D6'; $secHover='#F2F2F2'
+        $priBg='#0067C0'; $priFg='#FFFFFF'; $priHover='#1975C5'
+    }
+
+    # ---------- 应用行（配色确定后拼，才能用对 chipFg）----------
+    $appRows = ($shown | ForEach-Object {
+        '          <TextBlock Text="{0}" FontSize="12.5" Foreground="{1}" TextWrapping="Wrap" Margin="0,0,0,3"/>' -f
+        [System.Security.SecurityElement]::Escape([string]$_), $chipFg
+    }) -join "`r`n"
+
+    # ---------- 构建 XAML ----------
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="560" SizeToContent="Height" MaxHeight="460" WindowStyle="None"
+        AllowsTransparency="True" Background="Transparent"
+        FontFamily="Microsoft YaHei UI" FontSize="13" ShowInTaskbar="False" Topmost="True">
+  <Window.Resources>
+    <Style x:Key="PrimaryBtn" TargetType="Button">
+      <Setter Property="Background" Value="$priBg"/>
+      <Setter Property="Foreground" Value="$priFg"/>
+      <Setter Property="Padding" Value="20,7"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="Background" Value="$priHover"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="SecondaryBtn" TargetType="Button">
+      <Setter Property="Background" Value="$secBg"/>
+      <Setter Property="Foreground" Value="$secFg"/>
+      <Setter Property="BorderBrush" Value="$secBd"/>
+      <Setter Property="Padding" Value="20,7"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="Background" Value="$secHover"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="CloseBtn" TargetType="Button">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="$closeFg"/>
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="4">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="Background" Value="#C42B1C"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <!-- 圆角 + 投影：AllowsTransparency=True 让 WPF 自己画圆角（不再依赖 DWM） -->
+  <Border CornerRadius="8" Margin="8">
+    <Border.Background>
+      <SolidColorBrush Color="$cardBgSolid"/>
+    </Border.Background>
+    <Border.Effect>
+      <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.35" Color="#000000"/>
+    </Border.Effect>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <Grid Grid.Row="0" Height="42">
+      <TextBlock Text="Scoop 自动更新" FontSize="12.5" FontWeight="SemiBold"
+                 Foreground="$fgTitle" VerticalAlignment="Center" Margin="20,0,0,0"/>
+      <Button Name="BtnClose" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+              Style="{StaticResource CloseBtn}" HorizontalAlignment="Right"
+              VerticalAlignment="Center" Margin="0,0,12,0"/>
+    </Grid>
+
+    <Grid Grid.Row="1" Margin="20,4,20,18">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+
+      <Border Grid.Column="0" Width="34" Height="34" CornerRadius="17" Background="$iconBg"
+              VerticalAlignment="Top" Margin="0,1,14,0">
+        <TextBlock Text="!" FontSize="19" FontWeight="Bold" Foreground="$iconFg"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
+      </Border>
+
+      <StackPanel Grid.Column="1">
+        <TextBlock Text="以下应用有新版本，但正在运行中" FontSize="14.5" FontWeight="SemiBold"
+                   Foreground="$fg" TextWrapping="Wrap" Margin="0,0,0,9"/>
+
+        <Border Background="$chipBg" CornerRadius="4" Padding="11,8" Margin="0,0,0,10">
+          <StackPanel>
+$appRows
+          </StackPanel>
+        </Border>
+
+        <TextBlock FontSize="12.5" Foreground="$fgSub" TextWrapping="Wrap" LineHeight="18"
+                   Text="关闭这些程序后才能完成更新。未保存的数据可能丢失。"/>
+        <TextBlock Text="完成后会自动重新打开。" FontSize="12.5" Foreground="$fgSub" Margin="0,3,0,0"/>
+      </StackPanel>
+    </Grid>
+
+    <Border Grid.Row="2" Background="$footerBg" Padding="20,13">
+      <Border.CornerRadius>
+        <CornerRadius BottomLeft="8" BottomRight="8"/>
+      </Border.CornerRadius>
+      <Grid>
+        <TextBlock Name="TxtCountdown" Text="$TimeoutSec 秒后自动跳过" FontSize="11.5"
+                   Foreground="$fgDim" VerticalAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Name="BtnSkip" Content="跳过本次" Style="{StaticResource SecondaryBtn}" Margin="0,0,9,0"/>
+          <Button Name="BtnOk" Content="关闭并更新" Style="{StaticResource PrimaryBtn}"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+  </Border>
+</Window>
+"@
+
+    # ---------- 尝试 WPF 渲染 ----------
+    $confirmed = $false
+    $win = $null
+    $timer = $null
+    try {
+        Add-Type -AssemblyName PresentationFramework -ErrorAction Stop
+        Add-Type -AssemblyName PresentationCore -ErrorAction Stop
+        Add-Type -AssemblyName WindowsBase -ErrorAction Stop
+
+        $reader = [System.Xml.XmlReader]::Create([System.IO.StringReader]::new($xaml))
+        $win = [System.Windows.Markup.XamlReader]::Load($reader)
+
+        # 无边框窗口可拖动
+        [void]$win.Add_MouseLeftButtonDown({ try { $win.DragMove() } catch { } })
+
+        # 倒计时：归零自动跳过
+        $script:kfRemain = $TimeoutSec
+        $script:kfConfirmed = $false
+        $timer = New-Object System.Windows.Threading.DispatcherTimer
+        $timer.Interval = [TimeSpan]::FromSeconds(1)
+        [void]$timer.Add_Tick({
+            $script:kfRemain--
+            if ($script:kfRemain -le 0) {
+                $timer.Stop()
+                $script:kfConfirmed = $false
+                $win.Close()
+            } else {
+                $win.FindName("TxtCountdown").Text = ("{0} 秒后自动跳过" -f $script:kfRemain)
+            }
+        })
+
+        [void]$win.FindName("BtnOk").Add_Click({
+            $script:kfConfirmed = $true; $timer.Stop(); $win.Close()
+        })
+        [void]$win.FindName("BtnSkip").Add_Click({
+            $script:kfConfirmed = $false; $timer.Stop(); $win.Close()
+        })
+        [void]$win.FindName("BtnClose").Add_Click({
+            $script:kfConfirmed = $false; $timer.Stop(); $win.Close()
+        })
+
+        $win.WindowStartupLocation = 'CenterScreen'
+        [void]$win.Show()
+        [void]$win.Activate()
+        [void]$timer.Start()
+
+        # Show 是非阻塞的；用 DispatcherFrame 手写消息泵等窗口关闭
+        $frame = New-Object System.Windows.Threading.DispatcherFrame
+        [void]$win.Add_Closed({ $frame.Continue = $false })
+        [void][System.Windows.Threading.Dispatcher]::PushFrame($frame)
+
+        $confirmed = [bool]$script:kfConfirmed
+    } catch {
+        # WPF 失败 → 退回原 COM 弹窗
+        Write-Host ("（新弹窗不可用，回退到系统对话框：{0}）" -f $_.Exception.Message)
+        if ($win) { try { $win.Close() } catch { } }
+        $choice = -1
+        $ws = $null
+        try {
+            $ws = New-Object -ComObject WScript.Shell
+            $msg = "以下应用检测到新版本，但正被运行中的程序占用：" + "`n`n" + ($AppLines -join "`n") + "`n`n" +
+                "点「是」将关闭这些程序（未保存的数据可能丢失），完成更新后自动重新打开；" +
+                "点「否」或 $TimeoutSec 秒无操作将自动跳过，维持本次不更新。"
+            $choice = $ws.Popup($msg, $TimeoutSec, 'Scoop 自动更新：占用应用补更征询', 4 + 32 + 256 + 65536 + 262144)
+        } catch { $choice = -1 }
+        if ($ws) { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($ws) }
+        $confirmed = ($choice -eq 6)
+    } finally {
+        if ($timer) { try { $timer.Stop() } catch { } }
+    }
+
+    return $confirmed
 }
 
 # ---------- 交互补更 4/6：批量关闭占用进程（先优雅 CloseMainWindow，超时且允许时强制结束） ----------
@@ -395,10 +669,9 @@ function Invoke-InteractiveSkippedUpdate {
         $procNames = @($item.Procs | ForEach-Object { $_.Name } | Select-Object -Unique)
         $appLines.Add(('· {0}（占用：{1}）' -f $item.App, ($procNames -join '、')))
     }
-    $msg = '以下应用检测到新版本，但正被运行中的程序占用：' + "`n`n" + ($appLines -join "`n") + "`n`n" +
-        '点「是」将关闭这些程序（未保存的数据可能丢失），完成更新后自动重新打开；' +
-        "点「否」或 $PopupTimeoutSec 秒无操作将自动跳过，维持本次不更新。"
-    if (-not (Show-UpdateConsentPopup -Message $msg -Title 'Scoop 自动更新：占用应用补更征询')) { return $result }
+    # 新弹窗自己排版（应用行 + 后果说明 + 倒计时），这里只传应用清单；
+    # 旧 COM 回退路径在函数内部自己拼长文案。
+    if (-not (Show-UpdateConsentPopup -AppLines $appLines.ToArray())) { return $result }
 
     # 4) 确认后复查一次（弹窗期间用户可能手动启动了 scoop 操作）
     if (Test-ScoopBusy) { return $result }
@@ -661,6 +934,14 @@ Write-Host '>>> 步骤 1/3：scoop update（同步 scoop 自身与所有 bucket�
 $step1Output = & "$scoopHome\shims\scoop.cmd" update 2>&1 | Out-String
 Write-Host $step1Output
 $step1Code = $LASTEXITCODE
+
+# ---------- 2.1) Ghost 预下载：待更新应用先交给 Ghost（内置 GitHub 镜像 + 多分片）拉到 Scoop 缓存 ----------
+# 命中缓存后 Scoop 直接加载并校验哈希；未命中/失败/哈希不符则照常走 Scoop 自带下载器
+$ghostPre = Join-Path $PSScriptRoot 'ghost-predownload.ps1'
+if (Test-Path -LiteralPath $ghostPre) {
+    Write-Host '>>> 步骤 2.1：Ghost 预下载待更新应用到 Scoop 缓存'
+    try { & $ghostPre -ScoopHome $scoopHome } catch { Write-Host ">>> Ghost 预下载异常（忽略，交回 Scoop）：$($_.Exception.Message)" }
+}
 
 # ---------- 2) 所有应用直连官方源更新（原生 scoop update *；bucket 同步见步骤 1） ----------
 # 系统代理不可达（代理软件未就绪）时临时置 scoop proxy=none 直连本轮，
