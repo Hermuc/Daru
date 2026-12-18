@@ -59,6 +59,12 @@ function Get-CachePath([string]$App, [string]$Version, [string]$Url) {
 $ghd = Join-Path $ScoopHome 'apps\ghost-downloader-3\current\bin\ghd.exe'
 if (-not (Test-Path -LiteralPath $ghd)) { return }
 
+# 记录 Ghost 主程序是否本来就在运行：ghd 会自动在后台拉起它，
+# 若原来没运行，脚本结束时停掉我们拉起的实例，避免 Scoop 把 ghost-downloader-3 判为运行中而跳过更新
+$ghostProcName = 'Ghost-Downloader-3'
+$ghostWasRunning = $null -ne (Get-Process -Name $ghostProcName -ErrorAction SilentlyContinue)
+$scriptStartedAt = Get-Date
+
 $libDir = Join-Path $ScoopHome 'apps\scoop\current\lib'
 try {
     . (Join-Path $libDir 'core.ps1')
@@ -229,5 +235,17 @@ foreach ($job in $active) {
         & $ghd remove $job.TaskId --delete-files 2>$null | Out-Null
         Remove-Item -LiteralPath ($job.Cache + '.ghd') -Force -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $job.Cache) { Remove-Item -LiteralPath $job.Cache -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# 还原现场：Ghost 原未运行 → 停掉本次由 ghd 拉起的实例（只杀脚本开始后启动的，避免误杀用户刚手动打开的）
+if (-not $ghostWasRunning) {
+    foreach ($gp in @(Get-Process -Name $ghostProcName -ErrorAction SilentlyContinue)) {
+        try {
+            if ($gp.StartTime -ge $scriptStartedAt) {
+                $gp.Kill()
+                [void]$gp.WaitForExit(5000)
+            }
+        } catch { }
     }
 }
