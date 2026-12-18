@@ -9,6 +9,10 @@
             "hash": "20e0793e19f972055b272183c895fd2cd034aea8583d8c147b49ed0086f7b568"
         }
     },
+    "pre_install": [
+        "# 关闭正在运行的 Ghost Downloader，避免更新时文件占用导致解压/切换失败（开机自启常驻进程）",
+        "Stop-Process -Name 'Ghost-Downloader-3' -Force -ErrorAction SilentlyContinue"
+    ],
     "persist": "GhostDownloader",
     "notes": [
         "便携模式：exe 同级存在 GhostDownloader 目录（经 persist 链接至 Scoop\\persist\\ghost-downloader-3），",
