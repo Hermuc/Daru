@@ -1,12 +1,12 @@
-﻿{
-    "version": "4.7.1",
+{
+    "version": "4.7.3",
     "description": "An AI-powered cross-platform file downloader built with Flutter-style UI on PySide6 | 基于 PySide6 的跨平台 AI 文件下载器",
     "homepage": "https://github.com/XiaoYouChR/Ghost-Downloader-3",
     "license": "GPL-3.0-or-later",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/XiaoYouChR/Ghost-Downloader-3/releases/download/v4.7.1/Ghost-Downloader-v4.7.1-Windows-x86_64.zip",
-            "hash": "a7c863126dce741d92a2c826af27b114d328c16c27fc93cfbe333d56fd9a076b"
+            "url": "https://github.com/XiaoYouChR/Ghost-Downloader-3/releases/download/v4.7.3/Ghost-Downloader-v4.7.3-Windows-x86_64.zip",
+            "hash": "6f7fc170a1ea3ed98b89804f16d9299f368108658234b14ca845f192a37dab97"
         }
     },
     "pre_install": [
