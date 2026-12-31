@@ -1,5 +1,5 @@
-﻿{
-    "version": "0.1.8103",
+{
+    "version": "0.1.8112",
     "description": "统一管理各 AI 编码 agent 的订阅与模型，本地网关让任意 agent 使用任意 provider（桌面版） | Pick the model each AI coding agent on your machine uses (the desktop app)",
     "homepage": "https://usemagpie.ai/",
     "license": {
@@ -15,12 +15,12 @@
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.8103/magpie-windows-amd64.exe#/magpie.exe",
-            "hash": "de43e200b43593eccbb13598f213809d0e82b1b1cc740c3db55cfb3d83989ee6"
+            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.8112/magpie-windows-amd64.exe#/magpie.exe",
+            "hash": "419f7332793decca73f3112191e65607dfba5259430904d594040f244a3f67ab"
         },
         "arm64": {
-            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.8103/magpie-windows-arm64.exe#/magpie.exe",
-            "hash": "fc9e8632e6317d5e909ad0f4b4bd4f16c174fd3b96977acbed0139be30358e8c"
+            "url": "https://github.com/yetone/magpie-releases/releases/download/v0.1.8112/magpie-windows-arm64.exe#/magpie.exe",
+            "hash": "bdb920d6fbd88c96f7cc5760d0687e8408e85c1a74e9979bce32076b35ec3dfa"
         }
     },
     "pre_install": [
