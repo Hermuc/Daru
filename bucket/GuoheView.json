@@ -1,5 +1,5 @@
-﻿{
-    "version": "3.6.0.141",
+{
+    "version": "3.6.5.147",
     "description": "果核看图：基于自研 CORE UI 框架（Direct2D）的轻量级极速看图软件，支持 90+ 格式与相机 RAW、ICC 色彩管理（便携版） | GuoheView: a fast lightweight image viewer with 90+ formats and RAW support (portable)",
     "homepage": "https://pic.ghxi.com",
     "license": {
@@ -8,8 +8,8 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://rj.lovestu.com/api/v1/release-files/270/download#/dl.7z",
-            "hash": "269c77f0c0da2197da2d9f16553f52c47ae2566ca64a8454b283952d6f3ea564"
+            "url": "https://rj.lovestu.com/api/v1/release-files/298/download#/dl.7z",
+            "hash": "9ab37f679695bf4437b3f4bb315d1148268a710cf8ffdde28f05463f18cce619"
         }
     },
     "extract_dir": "GuoheViewPortable",
