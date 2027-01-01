@@ -1,4 +1,4 @@
-{
+﻿{
     "version": "2.1.0",
     "description": "现代化高速下载器，支持 HTTP、FTP、HLS、BitTorrent 种子、磁力链接和 ed2k | A modern download manager for desktop, mobile and web",
     "homepage": "https://github.com/GopeedLab/gopeed",
