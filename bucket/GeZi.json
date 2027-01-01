@@ -1,4 +1,4 @@
-{
+﻿{
     "version": "2.5.1",
     "description": "多网盘下载器（夸克 / UC / 阿里云盘 / 迅雷云盘），支持分享链接解析、免转存直链、高并发多连接下载、断点续传 | Multi-cloud downloader for Quark/UC/Aliyun/Xunlei",
     "homepage": "https://github.com/huaotem-bot/GeZi-downloader",
