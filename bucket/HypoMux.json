@@ -1,12 +1,12 @@
-﻿{
-    "version": "3.0.1",
+{
+    "version": "3.0.2",
     "description": "Windows 多网卡带宽叠加与网络加速工具，支持系统代理、多出口调度与 TUN 虚拟网卡模式 | Windows multi-NIC bandwidth aggregation and network acceleration tool with system proxy, multi-exit scheduling and TUN mode",
     "homepage": "https://github.com/Hypostasis-Cat/HypoMux",
     "license": "AGPL-3.0-only",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Hypostasis-Cat/HypoMux/releases/download/v3.0.1/HypoMux_Setup_3.0.1.exe",
-            "hash": "8e7544a8fb159d58d60a402fc04f3ee3cbdbd617363fa3b630af63244b638320"
+            "url": "https://github.com/Hypostasis-Cat/HypoMux/releases/download/v3.0.2/HypoMux_Setup_3.0.2.exe",
+            "hash": "61ddaedb3cffff0e2f2bc012cb9d3be89162377cd8b22dfc2859516bce327d48"
         }
     },
     "pre_install": [
