@@ -1,5 +1,5 @@
-﻿{
-    "version": "3.6.1",
+{
+    "version": "3.6.2",
     "description": "一款开源免费的游戏变速工具，助您突破帧率限制，带来更流畅丝滑的游戏加速体验 | An open-source and free game speed tool that helps you break frame rate limitations and provides a smoother, silkier gaming acceleration experience",
     "homepage": "https://github.com/game1024/OpenSpeedy",
     "license": {
@@ -7,8 +7,8 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/game1024/OpenSpeedy/releases/download/3.6.1/OpenSpeedy-3.6.1-portable-signed.zip",
-            "hash": "8a3bdd3065e6456f021c0777ec0dbf4f730c04e29c3eb27cd6a5818baeefd02d"
+            "url": "https://github.com/game1024/OpenSpeedy/releases/download/3.6.2/OpenSpeedy-3.6.2-portable-signed.zip",
+            "hash": "6c5b53bb7e0f52a67ebe9e9cb10309680f2234f11d045956f6a184b5aa9d3ff2"
         }
     },
     "extract_to": "app",
